@@ -1,0 +1,330 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "InstaResetUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- ==================== CONFIGURATION AUTO SAVE ====================
+
+local CFGFILE = "instareset_cfg.json"
+
+local function saveConfig()
+    if writefile then
+        pcall(function()
+            writefile(CFGFILE, HttpService:JSONEncode(autoResetStates))
+        end)
+    end
+end
+
+local function loadConfig()
+    if isfile and isfile(CFGFILE) then
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(CFGFILE)) end)
+        if ok and type(data) == "table" then
+            return data
+        end
+    end
+    return {
+        BALLOON = false,
+        JAIL = false,
+        TINY = false,
+        RAGDOLL = false,
+        ROCKET = false
+    }
+end
+
+-- ==================== VARIABLES ====================
+
+local GUID = "f888ee6e-c86d-46e1-93d7-0639d6635d42"
+local resetRemote = nil
+
+-- Hook pour détecter le remote
+local o
+o = hookfunction(Instance.new("RemoteEvent").FireServer, newcclosure(function(self, ...)
+    if not resetRemote and self.Name:sub(1, 3) == "RE/" then
+        resetRemote = self
+    end
+    return o(self, ...)
+end))
+
+-- Fonction reset rapide
+local function instareset(resetType)
+    if not resetRemote then return end
+    local oldChar = player.Character
+    task.spawn(function()
+        while player.Character == oldChar do
+            pcall(function() resetRemote:FireServer(GUID, player, resetType or "balloon") end)
+            task.wait()
+        end
+    end)
+end
+
+-- Variables pour les auto reset (chargées depuis la config)
+local autoResetStates = loadConfig()
+
+-- Détection auto reset
+for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+    if obj:IsA("RemoteEvent") then
+        obj.OnClientEvent:Connect(function(...)
+            for _, arg in ipairs({...}) do
+                if type(arg) == "string" then
+                    local msg = arg:lower()
+                    if msg:find("jump higher") and autoResetStates.BALLOON then
+                        instareset("balloon")
+                    elseif msg:find("jail") and autoResetStates.JAIL then
+                        instareset("jail")
+                    elseif msg:find("tiny") and autoResetStates.TINY then
+                        instareset("tiny")
+                    elseif msg:find("ragdoll") and autoResetStates.RAGDOLL then
+                        instareset("ragdoll")
+                    elseif msg:find("rocket") and autoResetStates.ROCKET then
+                        instareset("rocket")
+                    end
+                end
+            end
+        end)
+    end
+end
+
+-- ==================== CADRE PRINCIPAL ====================
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 200, 0, 85)
+MainFrame.Position = UDim2.new(0.5, -100, 0.5, -42)
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+MainFrame.BackgroundTransparency = 0.4
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = false
+MainFrame.Parent = ScreenGui
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(255, 255, 255)
+UIStroke.Thickness = 2
+UIStroke.Parent = MainFrame
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 15)
+UICorner.Parent = MainFrame
+
+-- Titre
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Text = "INSTA RESET\n.GG/KANYEHUB"
+TitleLabel.Size = UDim2.new(0, 140, 0, 40)
+TitleLabel.Position = UDim2.new(0, 5, 0, 2)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.Font = Enum.Font.LuckiestGuy
+TitleLabel.TextSize = 13
+TitleLabel.Parent = MainFrame
+
+-- ==================== BOUTON RÉGLAGES ====================
+local SettingsBtn = Instance.new("TextButton")
+SettingsBtn.Name = "SettingsBtn"
+SettingsBtn.Size = UDim2.new(0, 28, 0, 28)
+SettingsBtn.Position = UDim2.new(1, -32, 0, 5)
+SettingsBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+SettingsBtn.Text = "⚙️"
+SettingsBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+SettingsBtn.Font = Enum.Font.SourceSansBold
+SettingsBtn.TextSize = 14
+SettingsBtn.Parent = MainFrame
+
+local SetCorner = Instance.new("UICorner")
+SetCorner.CornerRadius = UDim.new(0, 8)
+SetCorner.Parent = SettingsBtn
+
+-- ==================== BOUTON INSTA RESET ====================
+local ResetButton = Instance.new("TextButton")
+ResetButton.Name = "ResetButton"
+ResetButton.Size = UDim2.new(0, 180, 0, 30)
+ResetButton.Position = UDim2.new(0.5, -90, 0, 47)
+ResetButton.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+ResetButton.Text = "INSTA RESET"
+ResetButton.Font = Enum.Font.LuckiestGuy
+ResetButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+ResetButton.TextSize = 16
+ResetButton.Parent = MainFrame
+
+local ButtonCorner = Instance.new("UICorner")
+ButtonCorner.CornerRadius = UDim.new(0, 8)
+ButtonCorner.Parent = ResetButton
+
+-- ==================== MENU RÉGLAGES ====================
+
+local SettingsFrame = Instance.new("Frame")
+SettingsFrame.Name = "SettingsFrame"
+SettingsFrame.Size = UDim2.new(0, 180, 0, 50)
+SettingsFrame.Position = UDim2.new(0.5, -90, 0, 30)
+SettingsFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SettingsFrame.BackgroundTransparency = 0.4
+SettingsFrame.BorderSizePixel = 0
+SettingsFrame.Visible = false
+SettingsFrame.Parent = MainFrame
+
+-- KEYBIND
+local KeyLabel = Instance.new("TextLabel")
+KeyLabel.Text = "KEYBIND"
+KeyLabel.Size = UDim2.new(0, 80, 0, 14)
+KeyLabel.Position = UDim2.new(0, 5, 0, 2)
+KeyLabel.BackgroundTransparency = 1
+KeyLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+KeyLabel.Font = Enum.Font.LuckiestGuy
+KeyLabel.TextSize = 11
+KeyLabel.Parent = SettingsFrame
+
+-- RESET ON
+local ResetLabel = Instance.new("TextLabel")
+ResetLabel.Text = "RESET ON"
+ResetLabel.Size = UDim2.new(0, 80, 0, 14)
+ResetLabel.Position = UDim2.new(1, -85, 0, 2)
+ResetLabel.BackgroundTransparency = 1
+ResetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+ResetLabel.Font = Enum.Font.LuckiestGuy
+ResetLabel.TextSize = 11
+ResetLabel.Parent = SettingsFrame
+
+-- Ligne de séparation
+local Separator = Instance.new("Frame")
+Separator.Size = UDim2.new(1, -10, 0, 2.5)
+Separator.Position = UDim2.new(0.5, 0, 0, 18)
+Separator.AnchorPoint = Vector2.new(0.5, 0)
+Separator.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Separator.BorderSizePixel = 0
+Separator.Parent = SettingsFrame
+
+-- Bouton KEYBIND
+local KeybindBtn = Instance.new("TextButton")
+KeybindBtn.Size = UDim2.new(0, 80, 0, 22)
+KeybindBtn.Position = UDim2.new(0, 5, 0, 22)
+KeybindBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+KeybindBtn.Text = "[...]"
+KeybindBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
+KeybindBtn.Font = Enum.Font.LuckiestGuy
+KeybindBtn.TextSize = 12
+KeybindBtn.Parent = SettingsFrame
+
+local KCorner = Instance.new("UICorner")
+KCorner.CornerRadius = UDim.new(0, 10)
+KCorner.Parent = KeybindBtn
+
+-- Bouton RESET ON
+local ResetOnBtn = Instance.new("TextButton")
+ResetOnBtn.Size = UDim2.new(0, 80, 0, 22)
+ResetOnBtn.Position = UDim2.new(1, -85, 0, 22)
+ResetOnBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+ResetOnBtn.Text = "None ▼"
+ResetOnBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ResetOnBtn.Font = Enum.Font.LuckiestGuy
+ResetOnBtn.TextSize = 12
+ResetOnBtn.Parent = SettingsFrame
+
+local RCorner = Instance.new("UICorner")
+RCorner.CornerRadius = UDim.new(0, 10)
+RCorner.Parent = ResetOnBtn
+
+-- ==================== MENU DÉROULANT ====================
+
+local DropdownFrame = Instance.new("Frame")
+DropdownFrame.Size = UDim2.new(0, 95, 0, 155)
+DropdownFrame.Position = UDim2.new(1, -100, 0, 48)
+DropdownFrame.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
+DropdownFrame.Visible = false
+DropdownFrame.Parent = SettingsFrame
+
+local DropStroke = Instance.new("UIStroke")
+DropStroke.Color = Color3.fromRGB(255, 255, 255)
+DropStroke.Thickness = 2
+DropStroke.Parent = DropdownFrame
+
+local DCorner = Instance.new("UICorner")
+DCorner.CornerRadius = UDim.new(0, 8)
+DCorner.Parent = DropdownFrame
+
+-- Liste des options d'auto reset
+local options = {"BALLOON", "JAIL", "TINY", "RAGDOLL", "ROCKET"}
+local optionButtons = {}
+local yPos = 3
+
+-- Mettre à jour l'affichage du bouton RESET ON
+local function updateResetOnDisplay()
+    local count = 0
+    for _, state in pairs(autoResetStates) do if state then count = count + 1 end end
+    ResetOnBtn.Text = (count > 0) and (count .. " ACTIVE ▼") or "None ▼"
+end
+
+for _, opt in ipairs(options) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -10, 0, 26)
+    btn.Position = UDim2.new(0.5, 0, 0, yPos)
+    btn.AnchorPoint = Vector2.new(0.5, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = autoResetStates[opt] and (opt .. " ✓") or opt
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.LuckiestGuy
+    btn.TextSize = 11
+    btn.Parent = DropdownFrame
+    
+    btn.MouseButton1Click:Connect(function()
+        autoResetStates[opt] = not autoResetStates[opt]
+        btn.Text = autoResetStates[opt] and (opt .. " ✓") or opt
+        updateResetOnDisplay()
+        saveConfig()  -- Sauvegarde automatique
+    end)
+    
+    optionButtons[opt] = btn
+    yPos = yPos + 29
+end
+
+-- Initialiser l'affichage au démarrage
+updateResetOnDisplay()
+
+-- ==================== LOGIQUE OUVERTURE ====================
+
+local settingsOpen = false
+SettingsBtn.MouseButton1Click:Connect(function()
+    settingsOpen = not settingsOpen
+    if settingsOpen then
+        ResetButton.Visible = false
+        SettingsFrame.Visible = true
+        DropdownFrame.Visible = false
+        SettingsBtn.Text = "◀"
+        SettingsBtn.Font = Enum.Font.GothamBold
+        SettingsBtn.TextSize = 12
+    else
+        ResetButton.Visible = true
+        SettingsFrame.Visible = false
+        SettingsBtn.Text = "⚙️"
+        SettingsBtn.Font = Enum.Font.SourceSansBold
+        SettingsBtn.TextSize = 14
+    end
+end)
+
+ResetOnBtn.MouseButton1Click:Connect(function()
+    if SettingsFrame.Visible then
+        DropdownFrame.Visible = not DropdownFrame.Visible
+    end
+end)
+
+-- ==================== LOGIQUE RESET ====================
+
+ResetButton.MouseButton1Click:Connect(function()
+    instareset("balloon")
+end)
+
+-- Keybind (touche B par défaut)
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.B then
+        instareset("balloon")
+    end
+end)
